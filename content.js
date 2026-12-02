@@ -2164,7 +2164,7 @@ class SkiperaJS {
         }
 
         if (provider === 'gemini') {
-            // Priority fallback chain: 4 Argon -> 4 Flash -> 3.8 Flash -> 3.7 Flash -> 3.6 Flash -> 3.5 Flash-Lite -> 2.0 Flash -> 1.5 Flash
+            // Priority fallback chain: 4 Argon -> 4 Flash -> 3.8 Flash -> 3.7 Flash -> 3.6 Flash -> 3.5 Flash-Lite -> 2.5 Flash -> 2.0 Flash -> 1.5 Flash
             const models = [
                 'gemini-4-argon',
                 'gemini-4-flash',
@@ -2173,6 +2173,7 @@ class SkiperaJS {
                 'gemini-3.7-flash',
                 'gemini-3.6-flash',
                 'gemini-3.5-flash-lite',
+                'gemini-2.5-flash',
                 'gemini-2.0-flash',
                 'gemini-1.5-flash',
                 'gemini-2.0-flash-lite',
