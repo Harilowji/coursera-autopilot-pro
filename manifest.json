@@ -28,6 +28,9 @@
             }
         ]
     },
+    "background": {
+        "service_worker": "background.js"
+    },
     "action": {
         "default_popup": "popup.html",
         "default_icon": {
@@ -62,6 +65,8 @@
                 "*://*.courseralabs.org/*"
             ],
             "js": [
+                "shared/providers.js",
+                "shared/quiz-utils.js",
                 "content.js"
             ],
             "all_frames": true

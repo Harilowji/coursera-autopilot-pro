@@ -367,12 +367,17 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!logDiv) return;
         const p = document.createElement('div');
         const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
-        p.innerHTML = `<span class="terminal-time">[${time}]</span> ${msg}`;
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'terminal-time';
+        timeSpan.textContent = `[${time}]`;
+        const textNode = document.createTextNode(` ${String(msg ?? '')}`);
+        p.appendChild(timeSpan);
+        p.appendChild(textNode);
         logDiv.appendChild(p);
         logDiv.scrollTop = logDiv.scrollHeight;
 
         if (tickerMsg) {
-            tickerMsg.textContent = msg.replace(/<[^>]*>?/gm, '');
+            tickerMsg.textContent = String(msg ?? '');
         }
     }
 
@@ -557,135 +562,24 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // --- TEST AI CONNECTION HELPER ---
-    async function testAiConnection(provider, apiKey) {
-        const startTime = Date.now();
-        apiKey = (apiKey || '').trim().replace(/^["']|["']$/g, '');
-
-        if (provider === 'gemini') {
-            const models = [
-                'gemini-4-argon',
-                'gemini-4-flash',
-                'gemini-4-flash-preview',
-                'gemini-3.8-flash',
-                'gemini-3.7-flash',
-                'gemini-3.6-flash',
-                'gemini-3.5-flash-lite',
-                'gemini-2.5-flash',
-                'gemini-2.0-flash',
-                'gemini-1.5-flash',
-                'gemini-2.0-flash-lite',
-                'gemini-1.5-pro'
-            ];
-            let lastErr = null;
-            for (const model of models) {
-                try {
-                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-                    const res = await fetch(url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{ parts: [{ text: "ping" }] }],
-                            generationConfig: { maxOutputTokens: 5 }
-                        })
-                    });
-                    const json = await res.json();
-                    if (res.ok) {
-                        return { success: true, model: model, timeMs: Date.now() - startTime };
+    // --- TEST AI CONNECTION HELPER (Delegated to Background Service Worker) ---
+    function testAiConnection(provider, apiKey) {
+        return new Promise((resolve) => {
+            chrome.runtime.sendMessage(
+                { action: 'TEST_AI_CONNECTION', provider, apiKey },
+                (response) => {
+                    if (chrome.runtime.lastError || !response) {
+                        resolve({
+                            success: false,
+                            status: 'Lỗi Background',
+                            message: chrome.runtime.lastError?.message || 'Không kết nối được background worker.'
+                        });
+                        return;
                     }
-                    const msg = json.error?.message || `HTTP ${res.status}`;
-                    if (msg.includes('API_KEY_INVALID') || msg.toLowerCase().includes('api key not valid')) {
-                        return { success: false, status: 'Sai API Key', message: 'API Key Google Gemini không đúng hoặc đã bị xóa.' };
-                    }
-                    if (res.status === 429 || msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('exhausted')) {
-                        return { success: false, status: 'Hết Quota (429)', message: 'Key đã chạm hạn mức miễn phí trong ngày của Google. Hãy dùng Groq hoặc Zero-Key!' };
-                    }
-                    lastErr = msg;
-                } catch (e) {
-                    lastErr = e.message;
+                    resolve(response);
                 }
-            }
-            return { success: false, status: 'Lỗi', message: lastErr || 'Không thể kết nối tới Google Gemini.' };
-
-        } else if (provider === 'groq') {
-            const models = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
-            let lastErr = null;
-            for (const model of models) {
-                try {
-                    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${apiKey}`
-                        },
-                        body: JSON.stringify({
-                            model: model,
-                            messages: [{ role: 'user', content: 'ping' }],
-                            max_tokens: 5
-                        })
-                    });
-                    const json = await res.json();
-                    if (res.ok) {
-                        return { success: true, model: model, timeMs: Date.now() - startTime };
-                    }
-                    const msg = json.error?.message || `HTTP ${res.status}`;
-                    if (res.status === 401 || msg.toLowerCase().includes('invalid_api_key')) {
-                        return { success: false, status: 'Sai API Key', message: 'API Key Groq không hợp lệ hoặc chưa kích hoạt.' };
-                    }
-                    if (res.status === 429) {
-                        return { success: false, status: 'Chạm Rate Limit (429)', message: 'Groq tạm thời quá tải tốc độ. Hãy thử lại sau vài giây!' };
-                    }
-                    lastErr = msg;
-                } catch (e) {
-                    lastErr = e.message;
-                }
-            }
-            return { success: false, status: 'Lỗi', message: lastErr || 'Không thể kết nối tới Groq.' };
-
-        } else if (provider === 'openrouter') {
-            try {
-                const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`,
-                        'HTTP-Referer': 'https://coursera.org',
-                        'X-Title': 'Coursera Autopilot Pro'
-                    },
-                    body: JSON.stringify({
-                        model: 'google/gemini-2.0-flash-001',
-                        messages: [{ role: 'user', content: 'ping' }],
-                        max_tokens: 5
-                    })
-                });
-                const json = await res.json();
-                if (res.ok) return { success: true, model: 'google/gemini-2.0-flash-001', timeMs: Date.now() - startTime };
-                return { success: false, status: `HTTP ${res.status}`, message: json.error?.message || 'OpenRouter từ chối key.' };
-            } catch (e) {
-                return { success: false, status: 'Lỗi', message: e.message };
-            }
-
-        } else if (provider === 'openai') {
-            try {
-                const res = await fetch('https://api.openai.com/v1/chat/completions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`
-                    },
-                    body: JSON.stringify({
-                        model: 'gpt-4o-mini',
-                        messages: [{ role: 'user', content: 'ping' }],
-                        max_tokens: 5
-                    })
-                });
-                const json = await res.json();
-                if (res.ok) return { success: true, model: 'gpt-4o-mini', timeMs: Date.now() - startTime };
-                return { success: false, status: `HTTP ${res.status}`, message: json.error?.message || 'OpenAI từ chối key.' };
-            } catch (e) {
-                return { success: false, status: 'Lỗi', message: e.message };
-            }
-        }
+            );
+        });
     }
 
     // --- TEST API KEY BUTTON ---
@@ -734,19 +628,29 @@ document.addEventListener('DOMContentLoaded', function () {
 
             try {
                 const res = await testAiConnection(detectedProvider, key);
+                testKeyResult.replaceChildren();
                 if (res.success) {
                     testKeyResult.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
                     testKeyResult.style.color = '#10b981';
-                    testKeyResult.innerHTML = `✅ <b>Khóa API hoạt động hoàn hảo!</b> Đã kết nối thành công tới ${detectedProvider.toUpperCase()} (mô hình <code>${res.model}</code>, độ trễ ${res.timeMs}ms).`;
+                    const b = document.createElement('b');
+                    b.textContent = 'Khóa API hoạt động hoàn hảo!';
+                    const code = document.createElement('code');
+                    code.textContent = res.model || '';
+                    testKeyResult.append('✅ ', b, ` Đã kết nối thành công tới ${detectedProvider.toUpperCase()} (mô hình `, code, `, độ trễ ${res.timeMs}ms).`);
                 } else {
                     testKeyResult.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
                     testKeyResult.style.color = '#ef4444';
-                    testKeyResult.innerHTML = `❌ <b>Từ chối kết nối (${res.status || 'Lỗi'}):</b> ${res.message}`;
+                    const b = document.createElement('b');
+                    b.textContent = `Từ chối kết nối (${res.status || 'Lỗi'}):`;
+                    testKeyResult.append('❌ ', b, ` ${res.message || ''}`);
                 }
             } catch (err) {
+                testKeyResult.replaceChildren();
                 testKeyResult.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
                 testKeyResult.style.color = '#ef4444';
-                testKeyResult.innerHTML = `❌ <b>Lỗi kết nối mạng:</b> ${err.message}`;
+                const b = document.createElement('b');
+                b.textContent = 'Lỗi kết nối mạng:';
+                testKeyResult.append('❌ ', b, ` ${err.message || ''}`);
             } finally {
                 testApiKeyBtn.disabled = false;
                 testApiKeyBtn.innerHTML = '<span>🔍</span> <span>Kiểm tra Key (Test kết nối)</span>';
@@ -789,7 +693,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             setRunningState(true, "AI Quiz");
             log(`🧠 Đang quét và gửi toàn bộ đề thi lên ${provider.toUpperCase()}...`);
-            chrome.tabs.sendMessage(tab.id, { action: "AUTO_DO_QUIZ", provider: provider, apiKey: key }, (response) => {
+            chrome.tabs.sendMessage(tab.id, { action: "AUTO_DO_QUIZ", provider: provider }, (response) => {
                 if (chrome.runtime.lastError) {
                     log("❌ Hãy mở trang làm bài thi (Quiz Attempt) rồi thử lại.");
                     setRunningState(false, "Lỗi", false);
