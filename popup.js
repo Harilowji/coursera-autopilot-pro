@@ -605,16 +605,16 @@ document.addEventListener('DOMContentLoaded', function () {
             let detectedProvider = provider;
             if (key.startsWith('AIzaSy') && provider !== 'gemini') {
                 detectedProvider = 'gemini';
-                aiProviderSelect.value = 'gemini';
-                updateProviderUI('gemini');
             } else if (key.startsWith('gsk_') && provider !== 'groq') {
                 detectedProvider = 'groq';
-                aiProviderSelect.value = 'groq';
-                updateProviderUI('groq');
             } else if (key.startsWith('sk-or-') && provider !== 'openrouter') {
                 detectedProvider = 'openrouter';
-                aiProviderSelect.value = 'openrouter';
-                updateProviderUI('openrouter');
+            }
+            if (detectedProvider !== provider) {
+                const keyProp = `apiKey_${detectedProvider}`;
+                aiProviderSelect.value = detectedProvider;
+                await chrome.storage.local.set({ aiProvider: detectedProvider, [keyProp]: key });
+                updateProviderUI(detectedProvider, { [keyProp]: key });
             }
 
             testApiKeyBtn.disabled = true;
@@ -674,21 +674,23 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             // Auto-correct provider based on key format if user mismatched them
+            let switchedProvider = provider;
             if (key.startsWith('AIzaSy') && provider !== 'gemini') {
                 log("ℹ️ Tự động chuyển mô hình sang Google Gemini theo định dạng key.");
-                provider = 'gemini';
-                aiProviderSelect.value = 'gemini';
-                updateProviderUI('gemini');
+                switchedProvider = 'gemini';
             } else if (key.startsWith('gsk_') && provider !== 'groq') {
                 log("ℹ️ Tự động chuyển mô hình sang Groq theo định dạng key.");
-                provider = 'groq';
-                aiProviderSelect.value = 'groq';
-                updateProviderUI('groq');
+                switchedProvider = 'groq';
             } else if (key.startsWith('sk-or-') && provider !== 'openrouter') {
                 log("ℹ️ Tự động chuyển mô hình sang OpenRouter theo định dạng key.");
-                provider = 'openrouter';
-                aiProviderSelect.value = 'openrouter';
-                updateProviderUI('openrouter');
+                switchedProvider = 'openrouter';
+            }
+            const keyProp = `apiKey_${switchedProvider}`;
+            await chrome.storage.local.set({ aiProvider: switchedProvider, [keyProp]: key });
+            if (switchedProvider !== provider) {
+                provider = switchedProvider;
+                aiProviderSelect.value = provider;
+                updateProviderUI(provider, { [keyProp]: key });
             }
 
             setRunningState(true, "AI Quiz");

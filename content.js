@@ -1243,6 +1243,9 @@ class SkiperaJS {
             const response = await fetch(BASE_URL + "onDemandCourseMaterials.v2/?" + params.toString(), {
                 headers: this.getHeaders()
             });
+            if (!response.ok) {
+                throw new Error(`Coursera API trả về HTTP ${response.status}`);
+            }
             const json = await response.json();
             if (!json.elements || json.elements.length === 0) {
                 log("❌ Không tìm thấy thông tin khóa học.");
@@ -1257,7 +1260,7 @@ class SkiperaJS {
             this.completedIds = await this.getCompletedItemIds();
             log(`✅ Phát hiện ${this.completedIds.size} bài đã hoàn thành trước đó (sẽ tự động bỏ qua).`);
 
-            const items = json.linked["onDemandCourseMaterialItems.v2"] || [];
+            const items = json.linked?.["onDemandCourseMaterialItems.v2"] || [];
             log(`📚 Tổng cộng ${items.length} bài học trong khóa.`);
 
             let processedCount = 0;
@@ -1434,6 +1437,9 @@ class SkiperaJS {
             const res = await fetch(BASE_URL + "onDemandCourseMaterials.v2/?" + params.toString(), {
                 headers: this.getHeaders()
             });
+            if (!res.ok) {
+                throw new Error(`Coursera API trả về HTTP ${res.status}`);
+            }
             const json = await res.json();
             if (!json.elements || json.elements.length === 0) {
                 this.isRunning = false;
@@ -1442,7 +1448,7 @@ class SkiperaJS {
                 return;
             }
             this.courseId = json.elements[0].id;
-            const items = json.linked["onDemandCourseMaterialItems.v2"] || [];
+            const items = json.linked?.["onDemandCourseMaterialItems.v2"] || [];
             const completedIds = await this.getCompletedItemIds();
 
             const uncompleted = [];
@@ -2052,8 +2058,9 @@ class SkiperaJS {
 
     // --- AUTO DO QUIZ (BATCH AI CALL) ---
     async autoDoQuiz(provider, apiKey) {
+        const safeProvider = String(provider || 'gemini');
         this.isRunning = true;
-        this.currentTaskName = `Quiz AI (${provider.toUpperCase()})`;
+        this.currentTaskName = `Quiz AI (${safeProvider.toUpperCase()})`;
         this.lastProgress = {
             percent: 10,
             completed: 1,
@@ -2122,7 +2129,7 @@ class SkiperaJS {
                     itemName: `Đang giải câu ${startQ} - ${endQ} (${batchIdx + 1}/${totalBatches})...`
                 };
                 safeSendMessage({ action: "PROGRESS_UPDATE", ...this.lastProgress });
-                log(`🌐 Đang giải đợt ${batchIdx + 1}/${totalBatches} (Câu ${startQ} - ${endQ}) qua ${provider.toUpperCase()}...`);
+                log(`🌐 Đang giải đợt ${batchIdx + 1}/${totalBatches} (Câu ${startQ} - ${endQ}) qua ${safeProvider.toUpperCase()}...`);
 
                 const batchPrompt = generateQuizPrompt(batchQuestions, batchIdx, totalBatches);
 
@@ -2130,7 +2137,7 @@ class SkiperaJS {
                 let batchError = null;
                 for (let attempt = 1; attempt <= 2; attempt++) {
                     try {
-                        batchJson = await this.callAiQuizSolver(provider, apiKey, batchPrompt);
+                        batchJson = await this.callAiQuizSolver(safeProvider, apiKey, batchPrompt);
                         if (batchJson) break;
                     } catch (err) {
                         batchError = err;

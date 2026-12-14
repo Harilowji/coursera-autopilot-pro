@@ -33,18 +33,23 @@ window.alert = function (message) {
 
 // 2. Automatically bypass/close HTML modals showing this error
 const observer = new MutationObserver((mutations) => {
+    if (!document.body) return;
+    let hasAddedNodes = false;
     for (const mutation of mutations) {
         if (mutation.addedNodes.length) {
-            const bodyText = document.body.innerText || "";
-            if (bodyText.includes('transferring your session') || bodyText.includes('HTTP/1.1 400')) {
-                // Find OK buttons to click automatically
-                const buttons = Array.from(document.querySelectorAll('button'));
-                const okButton = buttons.find(b => b.innerText.trim().toUpperCase() === 'OK');
-                if (okButton) {
-                    console.log("[Skipper] Automatically clicked OK on Launch Error modal.");
-                    okButton.click();
-                }
-            }
+            hasAddedNodes = true;
+            break;
+        }
+    }
+    if (!hasAddedNodes) return;
+    const bodyText = document.body.innerText || "";
+    if (bodyText.includes('transferring your session') || bodyText.includes('HTTP/1.1 400')) {
+        // Find OK buttons to click automatically
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const okButton = buttons.find(b => (b.innerText || b.textContent || '').trim().toUpperCase() === 'OK');
+        if (okButton) {
+            console.log("[Skipper] Automatically clicked OK on Launch Error modal.");
+            okButton.click();
         }
     }
 });
@@ -240,20 +245,24 @@ window.addEventListener('copy', function(e) {
 
 // 4c. Blackhole programmatically writing bad text to clipboard
 if (navigator.clipboard) {
-    const origWriteText = navigator.clipboard.writeText;
-    navigator.clipboard.writeText = async function(text) {
-        let selectionStr = getCleanSelectionText("writeText");
-        return origWriteText.call(this, selectionStr || text);
-    };
-    
-    const origWrite = navigator.clipboard.write;
-    navigator.clipboard.write = async function(data) {
-        let selectionStr = getCleanSelectionText("write");
-        if (selectionStr) {
-             return origWriteText.call(navigator.clipboard, selectionStr);
-        }
-        return origWrite.call(this, data);
-    };
+    const origWriteText = typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard.writeText : null;
+    if (origWriteText) {
+        navigator.clipboard.writeText = async function(text) {
+            let selectionStr = getCleanSelectionText("writeText");
+            return origWriteText.call(this, selectionStr || text);
+        };
+    }
+
+    const origWrite = typeof navigator.clipboard.write === 'function' ? navigator.clipboard.write : null;
+    if (origWrite) {
+        navigator.clipboard.write = async function(data) {
+            let selectionStr = getCleanSelectionText("write");
+            if (selectionStr && origWriteText) {
+                return origWriteText.call(navigator.clipboard, selectionStr);
+            }
+            return origWrite.call(this, data);
+        };
+    }
 }
 
 // Override legacy execCommand copy
